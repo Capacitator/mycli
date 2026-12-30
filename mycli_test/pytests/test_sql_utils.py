@@ -646,6 +646,26 @@ def test_is_destructive_hash_comment(sql, expected):
     assert is_destructive(['drop', 'truncate', 'delete'], sql) is expected
 
 
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        (r"UPDATE t SET path = 'C:\\', note = 'no where';", True),
+        (r'UPDATE t SET path = "C:\\", note = "no where";', True),
+        (r"UPDATE t SET path = 'C:\\', note = 'a; b' WHERE id = 1;", False),
+        (r"SELECT 'C:\\'; DROP TABLE t; SELECT 'x';", True),
+        (r"SELECT 'it\'s; drop table t';", False),
+        (r"SELECT 'C:\\\'; drop table t';", False),
+        (r"SELECT 'C:\\''; drop table t';", False),
+        # Strings must still end at the last quote with NO_BACKSLASH_ESCAPES.
+        (r"UPDATE t SET path = 'where\';", True),
+        (r"UPDATE t SET path = '''where\';", True),
+        (r"SELECT 'x; drop table t; C:\';", False),
+    ],
+)
+def test_is_destructive_backslash_in_string(sql, expected):
+    assert is_destructive(['drop', 'update'], sql) is expected
+
+
 def test_mysql_hash_comment_replacements_are_in_the_sqlparse_lexer():
     sqlparse_patterns = [pattern for pattern, _token_type in sqlparse.keywords.SQL_REGEX]
 
